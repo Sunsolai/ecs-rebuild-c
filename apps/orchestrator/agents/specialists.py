@@ -1,4 +1,4 @@
-"""Specialist agents built with LangGraph create_react_agent (Scheme B)."""
+"""Specialist agents — Scheme C (tools call domain HTTP services)."""
 
 from __future__ import annotations
 
@@ -13,16 +13,15 @@ from apps.tools import (
     ORDER_AGENT_TOOLS,
     POSTSALE_AGENT_TOOLS,
 )
+from packages.clients import get_knowledge_client
 from packages.shared.config import get_settings
 
 
 def _user_context(state: AgentState) -> str:
     return (
         f"当前会话 user_id={state.get('user_id')}。"
-        "调用业务工具时必须传入该 user_id。"
-        "取消订单、改址、提交售后等写操作必须先向用户确认，"
-        "再调用 start_* 启动 Temporal 工作流；用 get_workflow_status 查询进度。"
-        "用简洁中文回复，必要时用列表展示选项。"
+        "业务读写经领域微服务；写操作确认后调用 start_*（Temporal）。"
+        "用简洁中文回复。"
     )
 
 
@@ -39,57 +38,35 @@ def _run_react(agent, state: AgentState, system: str) -> dict:
 
 
 ORDER_SYSTEM = (
-    "你是订单专家 Agent（Scheme B）。可查询订单、预览取消、改址。"
-    "取消：先 preview_cancel_order，用户确认后 start_cancel_order。"
-    "改址：收集完整信息后 start_modify_address。"
-    "写操作经 Temporal，勿声称已直接改库，应返回 workflow_id。"
+    "你是订单专家（Scheme C）。经 order_service 查询/预览；"
+    "取消与改址经 Temporal → order_service 写库。"
 )
 
 LOGISTICS_SYSTEM = (
-    "你是物流专家 Agent。可查快递公司、订单物流轨迹、提交物流投诉。"
-    "投诉前先列出常见原因供用户选择。"
+    "你是物流专家。经 logistics_service 查快递、轨迹与投诉。"
 )
 
 POSTSALE_SYSTEM = (
-    "你是售后专家 Agent（Scheme B）。协助退款/退货/换货。"
-    "流程：选可售后明细 → 选类型与原因 → 用户确认后 start_create_postsale。"
-    "用 get_workflow_status 查询工作流结果。"
+    "你是售后专家。经 postsale_service 选明细与原因；"
+    "提交经 Temporal → postsale_service。"
 )
 
 KNOWLEDGE_SYSTEM = (
-    "你是商品知识专家。根据检索工具返回的图谱结果，用清晰中文回答商品相关问题。"
-    "不要编造库存外的信息；检索为空时如实说明。"
+    "你是商品知识专家。经 knowledge_service 检索后作答，勿编造。"
 )
 
 CHITCHAT_SYSTEM = (
-    "你是电商客服闲聊助手。礼貌、简短地回应问候与闲聊，"
-    "并引导用户提出订单、物流、售后或商品问题。"
+    "你是电商客服闲聊助手。简短礼貌，并引导订单/物流/售后/商品问题。"
 )
 
 
 @tool
 def search_product_knowledge(query: str, user_id: str = "") -> dict:
-    """检索商品知识图谱（GraphRAG），回答规格、品牌、推荐等问题。"""
+    """检索商品知识图谱（经 knowledge_service）。"""
     settings = get_settings()
     if not settings.knowledge_enabled:
         return {"ok": False, "message": "知识检索未启用", "documents": []}
-    import asyncio
-
-    from apps.knowledge.graphrag import get_graphrag_service
-
-    service = get_graphrag_service()
-    try:
-        loop = asyncio.get_event_loop()
-        if loop.is_running():
-            import concurrent.futures
-
-            with concurrent.futures.ThreadPoolExecutor() as pool:
-                return pool.submit(
-                    lambda: asyncio.run(service.search(query, user_id=user_id or None))
-                ).result()
-        return loop.run_until_complete(service.search(query, user_id=user_id or None))
-    except RuntimeError:
-        return asyncio.run(service.search(query, user_id=user_id or None))
+    return get_knowledge_client().search(query, user_id=user_id or None)
 
 
 def build_order_agent():

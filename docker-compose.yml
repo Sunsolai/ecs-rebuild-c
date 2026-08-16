@@ -9,12 +9,19 @@ services:
       DB_HOST: mysql
       NEO4J_URL: neo4j://neo4j:7687
       TEMPORAL_HOST: temporal:7233
+      ORDER_SERVICE_URL: http://order-service:8001
+      LOGISTICS_SERVICE_URL: http://logistics-service:8002
+      POSTSALE_SERVICE_URL: http://postsale-service:8003
+      KNOWLEDGE_SERVICE_URL: http://knowledge-service:8004
       CHECKPOINT_BACKEND: sqlite
       CHECKPOINT_SQLITE_PATH: /data/langgraph.db
     volumes:
       - checkpoint_data:/data
     depends_on:
-      - mysql
+      - order-service
+      - logistics-service
+      - postsale-service
+      - knowledge-service
       - temporal
     restart: unless-stopped
 
@@ -24,11 +31,65 @@ services:
     env_file:
       - .env
     environment:
-      DB_HOST: mysql
       TEMPORAL_HOST: temporal:7233
+      ORDER_SERVICE_URL: http://order-service:8001
+      POSTSALE_SERVICE_URL: http://postsale-service:8003
+    depends_on:
+      - order-service
+      - postsale-service
+      - temporal
+    restart: unless-stopped
+
+  order-service:
+    build: .
+    command: ["uvicorn", "services.order_service.main:app", "--host", "0.0.0.0", "--port", "8001"]
+    env_file:
+      - .env
+    environment:
+      DB_HOST: mysql
+    ports:
+      - "8001:8001"
     depends_on:
       - mysql
-      - temporal
+    restart: unless-stopped
+
+  logistics-service:
+    build: .
+    command: ["uvicorn", "services.logistics_service.main:app", "--host", "0.0.0.0", "--port", "8002"]
+    env_file:
+      - .env
+    environment:
+      DB_HOST: mysql
+    ports:
+      - "8002:8002"
+    depends_on:
+      - mysql
+    restart: unless-stopped
+
+  postsale-service:
+    build: .
+    command: ["uvicorn", "services.postsale_service.main:app", "--host", "0.0.0.0", "--port", "8003"]
+    env_file:
+      - .env
+    environment:
+      DB_HOST: mysql
+    ports:
+      - "8003:8003"
+    depends_on:
+      - mysql
+    restart: unless-stopped
+
+  knowledge-service:
+    build: .
+    command: ["uvicorn", "services.knowledge_service.main:app", "--host", "0.0.0.0", "--port", "8004"]
+    env_file:
+      - .env
+    environment:
+      NEO4J_URL: neo4j://neo4j:7687
+    ports:
+      - "8004:8004"
+    depends_on:
+      - neo4j
     restart: unless-stopped
 
   temporal:

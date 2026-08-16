@@ -28,9 +28,9 @@ async def lifespan(app: FastAPI):
 def create_app() -> FastAPI:
     settings = get_settings()
     app = FastAPI(
-        title="ECS Rebuild-B Gateway",
-        description="LangGraph multi-agent + Temporal write path (Scheme B)",
-        version="0.2.0",
+        title="ECS Rebuild-C Gateway",
+        description="LangGraph + Temporal + domain microservices (Scheme C)",
+        version="0.3.0",
         lifespan=lifespan,
     )
     app.add_middleware(
@@ -47,7 +47,7 @@ def create_app() -> FastAPI:
             status="ok",
             app=settings.app_name,
             env=settings.app_env,
-            scheme="B",
+            scheme="C",
         )
 
     @app.post("/v1/chat", response_model=ChatResponse)

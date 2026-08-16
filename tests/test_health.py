@@ -1,28 +1,28 @@
-"""Smoke tests that do not require Temporal/MySQL."""
+"""Smoke tests — no MySQL/Temporal required."""
 
 from apps.gateway.main import create_app
-from apps.orchestrator.state import AgentState
+from packages.clients import OrderClient
 from packages.shared.commands import CancelOrderCommand
+from packages.shared.config import get_settings
 
 
-def test_health_scheme_b():
+def test_health_scheme_c():
     app = create_app()
-    assert "Scheme B" in app.description or "Temporal" in app.description
-    assert app.title == "ECS Rebuild-B Gateway"
+    assert app.title == "ECS Rebuild-C Gateway"
+    assert "Scheme C" in app.description or "microservices" in app.description
 
 
-def test_agent_state_typing():
-    state: AgentState = {
-        "messages": [],
-        "user_id": "1",
-        "thread_id": "t1",
-        "next_agent": None,
-    }
-    assert state["user_id"] == "1"
+def test_settings_service_urls():
+    s = get_settings()
+    assert s.app_name == "ecs-rebuild-c"
+    assert "8001" in s.order_service_url
+
+
+def test_order_client_base():
+    client = OrderClient("http://127.0.0.1:8001")
+    assert client.base_url == "http://127.0.0.1:8001"
 
 
 def test_cancel_command_dto():
-    cmd = CancelOrderCommand(
-        command_id="cancel-1", user_id="1", order_id="ord1"
-    )
-    assert cmd.order_id == "ord1"
+    cmd = CancelOrderCommand(command_id="c1", user_id="1", order_id="o1")
+    assert cmd.order_id == "o1"

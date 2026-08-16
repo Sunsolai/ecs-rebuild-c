@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/banner.png" alt="ECS Rebuild-B — LangGraph + Temporal" width="100%"/>
+  <img src="docs/assets/banner.png" alt="ECS Rebuild-C — Domain Microservices" width="100%"/>
 </p>
 
 <p align="center">
@@ -9,106 +9,78 @@
 </p>
 
 <p align="center">
-  <b>Scheme B</b> · LangGraph orchestration + Temporal write path<br/>
-  Seeded from <a href="https://github.com/Sunsolai/ecs-rebuild">ecs-rebuild (Scheme A)</a> · independent repo (not a fork)
+  <b>Scheme C</b> · Domain microservices + thin LangGraph + Temporal writes<br/>
+  Seeded from <a href="https://github.com/Sunsolai/ecs-rebuild-b">ecs-rebuild-b</a>
+  · See also <a href="https://github.com/Sunsolai/ecs-rebuild">A</a> /
+  <a href="https://github.com/Sunsolai/ecs-rebuild-b">B</a>
 </p>
 
 ---
 
-# ECS Rebuild-B — Scheme B (LangGraph + Temporal)
+# ECS Rebuild-C — Scheme C (Domain Microservices)
 
-Builds on Scheme A multi-agent CS by moving **cancel order / modify address / create postsale** writes onto **Temporal durable workflows**. Agents clarify and emit commands; workers perform retryable, auditable DB updates.
+Splits order / logistics / postsale / knowledge into **standalone FastAPI services**. The dialog layer and Temporal worker access domain capabilities **only via HTTP**, enabling multi-channel reuse.
 
-| | Scheme A (`ecs-rebuild`) | Scheme B (this repo) |
-|--|--------------------------|----------------------|
-| Dialog | LangGraph Supervisor | Same |
-| Reads | Tools → MySQL | Same |
-| Writes | Direct `commit` in tools | `start_*` → Temporal → Activity |
-| Processes | Gateway | Gateway + Worker + Temporal |
+| | A | B | C (this repo) |
+|--|---|---|----------------|
+| Dialog | LangGraph | LangGraph | Thin LangGraph |
+| Domain logic | In-process tools | In-process tools | **Four microservices** |
+| Writes | Direct tools | Temporal→MySQL | Temporal→**HTTP domain APIs** |
 
 ## Architecture
 
 ```text
-Client
-  → FastAPI Gateway (/v1/chat, /v1/workflows/{id})
-  → LangGraph Supervisor → specialist agents
-       ├─ Read tools → MySQL
-       └─ Command tools → Temporal start_workflow
-                              → Worker activities → MySQL
+Client → Gateway(:8080)
+       → LangGraph (HTTP tools)
+            ├─ order-service(:8001)
+            ├─ logistics-service(:8002)
+            ├─ postsale-service(:8003)
+            ├─ knowledge-service(:8004)
+            └─ Temporal start_* → Worker → order/postsale HTTP
 ```
 
-Workflows: `CancelOrderWorkflow` · `ModifyAddressWorkflow` · `CreatePostsaleWorkflow`
+## Ports
 
-## Layout
-
-```text
-ecs-rebuild-b/
-├── apps/
-│   ├── gateway/           # FastAPI (+ workflow status API)
-│   ├── orchestrator/      # LangGraph
-│   ├── tools/             # Read tools + commands.py
-│   ├── knowledge/         # GraphRAG
-│   └── workflows/         # Temporal definitions / activities / worker
-├── packages/shared/       # Config, ORM, command DTOs
-├── docker-compose.yml
-└── scripts/run_worker.py
-```
+| Service | Port | Role |
+|---------|------|------|
+| gateway | 8080 | Chat + workflow status |
+| order-service | 8001 | Orders, cancel, address |
+| logistics-service | 8002 | Carriers, tracking, complaints |
+| postsale-service | 8003 | Postsale read/create |
+| knowledge-service | 8004 | GraphRAG search |
+| temporal | 7233 | Workflow engine |
+| temporal-ui | 8088 | Temporal UI |
 
 ## Quick Start
 
-### 1. Prerequisites
-
-- Python 3.10+
-- MySQL 8 (same `ecs` schema as Scheme A, reusable)
-- Temporal (Compose `temporalio/auto-setup` recommended)
-- DashScope `API_KEY`
-
 ```bash
-cd ecs-rebuild-b
+cd ecs-rebuild-c
 python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
 copy .env.example .env
 ```
 
-### 2. Start Temporal
-
-```bash
-docker compose up -d temporal temporal-db temporal-ui
-```
-
-- gRPC: `localhost:7233`
-- UI: `http://localhost:8088`
-
-### 3. Worker + Gateway
-
 ```bash
 set PYTHONPATH=.
+uvicorn services.order_service.main:app --port 8001
+uvicorn services.logistics_service.main:app --port 8002
+uvicorn services.postsale_service.main:app --port 8003
+uvicorn services.knowledge_service.main:app --port 8004
+
+docker compose up -d temporal temporal-db temporal-ui
 python -m apps.workflows.worker
-# other terminal
-uvicorn apps.gateway.main:app --host 0.0.0.0 --port 8080 --reload
+uvicorn apps.gateway.main:app --port 8080 --reload
 ```
 
 Or: `docker compose up -d --build`
-
-### 4. Call
-
-```bash
-curl -X POST http://127.0.0.1:8080/v1/chat ^
-  -H "Content-Type: application/json" ^
-  -d "{\"message\": \"Cancel my order\", \"user_id\": \"1\", \"thread_id\": \"b-demo-1\"}"
-
-curl http://127.0.0.1:8080/v1/workflows/<workflow_id>
-```
 
 ## API
 
 | Method | Path | Description |
 |--------|------|-------------|
-| GET | `/health` | Health (`scheme=B`) |
+| GET | `/health` | `scheme=C` |
 | POST | `/v1/chat` | Multi-turn chat |
-| GET | `/v1/workflows/{id}` | Temporal workflow status/result |
+| GET | `/v1/workflows/{id}` | Temporal status |
 
-## Next: Scheme C
-
-Extract domain tools/activities into microservices; Temporal activities call those HTTP APIs instead of SQLAlchemy directly.
+Each domain service also exposes `/health` (e.g. `http://127.0.0.1:8001/health`).

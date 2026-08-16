@@ -15,8 +15,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY apps ./apps
 COPY packages ./packages
+COPY services ./services
 COPY pyproject.toml README.md ./
 
-EXPOSE 8080
+EXPOSE 8080 8001 8002 8003 8004
 
 CMD ["uvicorn", "apps.gateway.main:app", "--host", "0.0.0.0", "--port", "8080"]

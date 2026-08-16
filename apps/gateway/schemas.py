@@ -22,7 +22,7 @@ class HealthResponse(BaseModel):
     status: str
     app: str
     env: str
-    scheme: str = "B"
+    scheme: str = "C"
 
 
 class WorkflowStatusResponse(BaseModel):

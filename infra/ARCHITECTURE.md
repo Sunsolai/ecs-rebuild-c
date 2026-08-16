@@ -1,19 +1,13 @@
-"""Architecture notes for Scheme B (LangGraph + Temporal)."""
+"""Architecture notes for Scheme C."""
 
-# Scheme B — LangGraph Multi-Agent + Temporal Write Path
+# Scheme C — Domain Microservices + Thin LangGraph + Temporal
 #
-# Gateway (FastAPI)
-#   POST /v1/chat              → Orchestrator.chat()
-#   GET  /v1/workflows/{id}    → Temporal describe/result
+# services/order_service      :8001  MySQL
+# services/logistics_service  :8002  MySQL
+# services/postsale_service   :8003  MySQL
+# services/knowledge_service  :8004  Neo4j GraphRAG
 #
-# Orchestrator (LangGraph StateGraph)
-#   START → supervisor → {order|logistics|postsale|knowledge|chitchat} → END
+# apps/gateway + orchestrator  → HTTP clients only
+# apps/workflows activities    → Order/Postsale HTTP
 #
-# Read path: Domain Tools → MySQL
-# Write path: Command Tools → Temporal start_workflow → Worker Activities → MySQL
-#
-# Workflows
-#   CancelOrderWorkflow / ModifyAddressWorkflow / CreatePostsaleWorkflow
-#
-# Seeded from: https://github.com/Sunsolai/ecs-rebuild (Scheme A)
-# Next: Scheme C — extract domain microservices
+# Seeded from ecs-rebuild-b (Scheme B)

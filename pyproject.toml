@@ -3,9 +3,9 @@ requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "ecs-rebuild-b"
-version = "0.1.0"
-description = "Enterprise e-commerce CS Scheme B: LangGraph + Temporal write path"
+name = "ecs-rebuild-c"
+version = "0.3.0"
+description = "Enterprise e-commerce CS Scheme C: domain microservices + thin LangGraph"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
@@ -35,7 +35,7 @@ dev = ["pytest>=8.3.0"]
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["apps*", "packages*"]
+include = ["apps*", "packages*", "services*"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]

@@ -19,11 +19,17 @@ class Settings(BaseSettings):
     )
 
     # App
-    app_name: str = "ecs-rebuild-b"
+    app_name: str = "ecs-rebuild-c"
     app_env: str = "dev"
     api_host: str = "0.0.0.0"
     api_port: int = 8080
     default_user_id: str = "1"
+
+    # Domain microservices (Scheme C)
+    order_service_url: str = "http://127.0.0.1:8001"
+    logistics_service_url: str = "http://127.0.0.1:8002"
+    postsale_service_url: str = "http://127.0.0.1:8003"
+    knowledge_service_url: str = "http://127.0.0.1:8004"
 
     # Temporal
     temporal_host: str = "localhost:7233"
